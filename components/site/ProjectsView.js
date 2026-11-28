@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { alternateOrigins } from "../../lib/order";
 import { GROUPS } from "../../lib/groups";
-import { useSite } from "./Shell";
 
 function inlineMarks(line) {
   const parts = String(line).split(/(\*\*[^*]+\*\*)/g);
@@ -50,7 +49,6 @@ function Notes({ paragraphs }) {
 }
 
 export default function ProjectsView({ catalog }) {
-  const site = useSite();
   const [filter, setFilter] = useState("all");
   const [openId, setOpenId] = useState(null);
   const [mounted, setMounted] = useState(false);
@@ -60,10 +58,6 @@ export default function ProjectsView({ catalog }) {
     const requested = new URLSearchParams(window.location.search).get("work");
     if (requested && catalog.some((item) => item.id === requested)) setOpenId(requested);
   }, [catalog]);
-
-  useEffect(() => {
-    if (site.mode === "playing") setFilter("all");
-  }, [site.mode]);
 
   useEffect(() => {
     if (!openId) return undefined;
@@ -90,10 +84,7 @@ export default function ProjectsView({ catalog }) {
   const open = catalog.find((item) => item.id === openId) || null;
   const counts = Object.fromEntries(GROUPS.map((group) => [group.id, catalog.filter((item) => item.group === group.id).length]));
 
-  const openWork = (id) => {
-    if (site.mode === "playing") site.pause();
-    setOpenId(id);
-  };
+  const openWork = (id) => setOpenId(id);
 
   const modal =
     mounted && open
