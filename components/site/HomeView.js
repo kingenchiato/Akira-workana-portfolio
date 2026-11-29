@@ -1,15 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import FlagIcon from "../FlagIcon";
 import { SKILL_GROUP_IDS, skillGroupMeta } from "../../lib/siteCopy";
 
 const PHOTOS = [
-  { src: "/photo/4.png", alt: "Araki Hideki on a call with a client", focus: "30% 42%", zoom: "1.18" },
-  { src: "/photo/1.png", alt: "Araki Hideki beside a business automation diagram", focus: "22% 36%", zoom: "1.12" },
-  { src: "/photo/3.png", alt: "Araki Hideki at work", focus: "34% 42%", zoom: "1.08" },
-  { src: "/photo/2.png", alt: "Araki Hideki", focus: "50% 16%", zoom: "1.72" }
+  { src: "/photo/4.png", alt: "Araki Hideki on a call with a client", focus: "30% 42%", zoom: "1.18", caption: "On a call" },
+  { src: "/photo/1.png", alt: "Araki Hideki beside a business automation diagram", focus: "22% 36%", zoom: "1.12", caption: "A working diagram" },
+  { src: "/photo/3.png", alt: "Araki Hideki at work", focus: "34% 42%", zoom: "1.08", caption: "At the desk" },
+  { src: "/photo/2.png", alt: "Araki Hideki", focus: "50% 16%", zoom: "1.72", caption: "Portrait" }
+];
+
+const RAIL = [
+  ["selected", "Work"],
+  ["reviews", "Clients"],
+  ["profile", "Profile"],
+  ["journey", "Years"],
+  ["skills", "Practice"],
+  ["services", "Services"],
+  ["faq", "Questions"],
+  ["contact", "Inquiry"]
 ];
 
 const REACH = { "10+": 1, "5-10": 0.68, "3-5": 0.4 };
@@ -22,18 +33,6 @@ function yearChip(years) {
   if (years === "10+") return "10+";
   if (years === "3-5") return "3–5";
   return "5–10";
-}
-
-function Stars() {
-  return (
-    <span className="stars" aria-label="Rated 5 out of 5">
-      {Array.from({ length: 5 }, (_, index) => (
-        <svg key={index} viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M10 1.7 12.5 7l5.8.5-4.4 3.8 1.4 5.6L10 14.1 4.7 16.9l1.4-5.6L1.7 7.5 7.5 7z" />
-        </svg>
-      ))}
-    </span>
-  );
 }
 
 function SkillRegister({ items }) {
@@ -68,23 +67,11 @@ function SkillRegister({ items }) {
   );
 }
 
-function Shot({ item }) {
-  return (
-    <Link href={`/projects?work=${item.id}`} className="shot">
-      <span className="shot-frame">
-        <img src={item.image} alt="" />
-      </span>
-      <em className={item.origin === "International" ? "is-world" : "is-japan"}>{item.origin}</em>
-      <strong>{item.title}</strong>
-      <span>{item.summary}</span>
-    </Link>
-  );
-}
-
 export default function HomeView({ data }) {
   const [photo, setPhoto] = useState(0);
+  const [activeId, setActiveId] = useState(data.preview[0]?.id || "");
+  const [chapter, setChapter] = useState("selected");
   const [visibleNotes, setVisibleNotes] = useState(4);
-  const restartReel = useRef(() => {});
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [form, setForm] = useState({
@@ -97,26 +84,18 @@ export default function HomeView({ data }) {
   });
 
   useEffect(() => {
-    let timer = 0;
-    const start = () => {
-      window.clearInterval(timer);
-      timer = window.setInterval(() => {
-        setPhoto((index) => (index + 1) % PHOTOS.length);
-      }, 6400);
-    };
-    restartReel.current = start;
-    start();
-    const onShow = () => {
-      if (document.visibilityState === "visible") start();
-    };
-    document.addEventListener("visibilitychange", onShow);
-    window.addEventListener("pageshow", start);
-    return () => {
-      window.clearInterval(timer);
-      restartReel.current = () => {};
-      document.removeEventListener("visibilitychange", onShow);
-      window.removeEventListener("pageshow", start);
-    };
+    const nodes = RAIL.map(([id]) => document.getElementById(id)).filter(Boolean);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible?.target?.id) setChapter(visible.target.id);
+      },
+      { rootMargin: "-18% 0px -55% 0px", threshold: [0.15, 0.35, 0.6] }
+    );
+    nodes.forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
@@ -146,11 +125,6 @@ export default function HomeView({ data }) {
       .catch(() => {});
     return () => controller.abort();
   }, []);
-
-  const stepPhoto = (delta) => {
-    setPhoto((index) => (index + PHOTOS.length + delta) % PHOTOS.length);
-    restartReel.current();
-  };
 
   const submit = async (event) => {
     event.preventDefault();
@@ -200,13 +174,22 @@ export default function HomeView({ data }) {
   const shot = PHOTOS[photo];
   const [family, ...givenParts] = data.hero.name.split(" ");
   const given = givenParts.join(" ");
-  const lead = data.preview[0];
-  const rest = data.preview.slice(1, 7);
+  const shown = data.preview.slice(0, 7);
+  const active = shown.find((item) => item.id === activeId) || shown[0];
   const notes = data.reviews.slice(0, visibleNotes);
   const moreNotes = data.reviews.length > 4;
 
   return (
     <main>
+      <nav className="rail" aria-label="On this page">
+        {RAIL.map(([id, label], index) => (
+          <a key={id} href={`#${id}`} className={chapter === id ? "is-on" : ""}>
+            <span>{String(index + 1).padStart(2, "0")}</span>
+            {label}
+          </a>
+        ))}
+      </nav>
+
       <section className="hero" id="fv">
         <div className="hero-copy">
           <p className="kicker">{data.hero.kicker}</p>
@@ -215,12 +198,20 @@ export default function HomeView({ data }) {
             <em>{given}</em>
           </h1>
           <p className="kana">{data.hero.sub}</p>
-          <p className="role">{data.hero.role}</p>
           <p className="lede">{data.hero.body}</p>
-          <ul className="pills">
-            {data.hero.pills.map((pill) => (
-              <li key={pill}>{pill}</li>
-            ))}
+          <ul className="locale">
+            <li>
+              <span>Place</span>
+              <strong>Yamaga, Kumamoto</strong>
+            </li>
+            <li>
+              <span>Hours</span>
+              <strong>UTC+9 · European morning</strong>
+            </li>
+            <li>
+              <span>Correspondence</span>
+              <strong>English, advanced · French, intermediate</strong>
+            </li>
           </ul>
           <div className="hero-actions">
             <a className="btn-solid" href="#contact">
@@ -244,39 +235,26 @@ export default function HomeView({ data }) {
         </div>
         <figure className="plate">
           <img key={shot.src} src={shot.src} alt={shot.alt} style={{ "--focus": shot.focus, "--zoom": shot.zoom }} />
-          <p className="plate-brand">{data.hero.brand}</p>
-          <div className="plate-ui">
-            <button type="button" className="portrait-arrow" onClick={() => stepPhoto(-1)} aria-label={data.hero.prev}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M14.5 6.5 9 12l5.5 5.5" />
-              </svg>
-            </button>
-            <div className="dots" role="tablist" aria-label="Photos">
-              {PHOTOS.map((item, index) => (
-                <button
-                  key={item.src}
-                  type="button"
-                  role="tab"
-                  aria-selected={index === photo}
-                  aria-label={`Show photo ${index + 1}`}
-                  className={index === photo ? "is-on" : ""}
-                  onClick={() => {
-                    setPhoto(index);
-                    restartReel.current();
-                  }}
-                />
-              ))}
-            </div>
-            <span className="plate-index">
-              {String(photo + 1).padStart(2, "0")} / {String(PHOTOS.length).padStart(2, "0")}
-            </span>
-            <button type="button" className="portrait-arrow" onClick={() => stepPhoto(1)} aria-label={data.hero.next}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M9.5 6.5 15 12l-5.5 5.5" />
-              </svg>
-            </button>
-          </div>
+          <figcaption>
+            <span>{String(photo + 1).padStart(2, "0")}</span>
+            {shot.caption}
+          </figcaption>
         </figure>
+        <div className="film" role="tablist" aria-label="Photos">
+          {PHOTOS.map((item, index) => (
+            <button
+              key={item.src}
+              type="button"
+              role="tab"
+              aria-selected={index === photo}
+              aria-label={item.caption}
+              className={index === photo ? "is-on" : ""}
+              onClick={() => setPhoto(index)}
+            >
+              <img src={item.src} alt="" style={{ "--focus": item.focus, "--zoom": item.zoom }} />
+            </button>
+          ))}
+        </div>
       </section>
 
       <section className="chapter" id="selected">
@@ -285,26 +263,35 @@ export default function HomeView({ data }) {
           <h2 className="serif">{data.projects.title}</h2>
           <p>{data.projects.lead}</p>
         </div>
-        {lead ? (
-          <Link href={`/projects?work=${lead.id}`} className="case-lead">
-            <span className="shot-frame">
-              <img src={lead.image} alt="" />
-            </span>
-            <div>
-              <em className={lead.origin === "International" ? "is-world" : "is-japan"}>{lead.origin}</em>
-              <strong>{lead.title}</strong>
-              <span>{lead.summary}</span>
-              <b>{data.projects.open}</b>
-            </div>
-          </Link>
+        {active ? (
+          <div className="catalogue">
+            <Link href={`/projects?work=${active.id}`} className="catalogue-plate">
+              <span className="shot-frame">
+                <img key={active.id} src={active.image} alt="" />
+              </span>
+              <em className={active.origin === "International" ? "is-world" : "is-japan"}>{active.origin}</em>
+              <strong>{active.title}</strong>
+              <span>{active.summary}</span>
+            </Link>
+            <ol>
+              {shown.map((item, index) => (
+                <li key={item.id} className={item.id === active.id ? "is-on" : ""}>
+                  <Link
+                    href={`/projects?work=${item.id}`}
+                    onMouseEnter={() => setActiveId(item.id)}
+                    onFocus={() => setActiveId(item.id)}
+                  >
+                    <span>{String(index + 1).padStart(2, "0")}</span>
+                    <strong>{item.title}</strong>
+                    <em>{item.origin}</em>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </div>
         ) : null}
-        <div className="case-grid">
-          {rest.map((item) => (
-            <Shot key={item.id} item={item} />
-          ))}
-        </div>
         <p className="preview-more">
-          <Link href="/projects">All projects</Link>
+          <Link href="/projects">Full catalogue</Link>
         </p>
       </section>
 
@@ -315,12 +302,11 @@ export default function HomeView({ data }) {
           <p>{data.voices.lead}</p>
         </div>
         <div className="reviews">
-          {notes.map((review) => (
+          {notes.map((review, index) => (
             <article key={review.id} className="review">
-              <Stars />
+              <p className="review-index">{String(index + 1).padStart(2, "0")}</p>
               <blockquote>{review.quote}</blockquote>
-              <p className="review-project">{review.project}</p>
-              <footer>
+              <div className="review-meta">
                 <span className="review-face">
                   <img
                     src={review.photo}
@@ -337,30 +323,18 @@ export default function HomeView({ data }) {
                 </span>
                 <div>
                   <strong>{review.name}</strong>
-                  <em>
-                    {review.country}
-                    <span> · {review.ago}</span>
-                  </em>
+                  <em>{review.country}</em>
                 </div>
+                <p className="review-project">{review.project}</p>
                 <p className="review-price">
-                  <span>Approximate fee</span>
-                  <strong>{review.price.replace("Approx. ", "")}</strong>
+                  <span>Fee</span>
+                  <strong>{review.price}</strong>
                 </p>
-              </footer>
-              <dl className="review-stats">
-                <div>
-                  <dt>Posted</dt>
-                  <dd>{review.posted}</dd>
-                </div>
-                <div>
-                  <dt>Entrusted</dt>
-                  <dd>{review.entrusted}</dd>
-                </div>
-                <div>
-                  <dt>Completed</dt>
-                  <dd>{review.completed}</dd>
-                </div>
-              </dl>
+                <p className="review-score">5 / 5</p>
+                <p className="review-record">
+                  Posted {review.posted} · Entrusted {review.entrusted} · Completed {review.completed}
+                </p>
+              </div>
             </article>
           ))}
         </div>
@@ -479,14 +453,18 @@ export default function HomeView({ data }) {
           {data.services.items.map(([num, title, body, points, tag]) => (
             <li key={num}>
               <span>{num}</span>
-              <h3>{title}</h3>
-              <p>{body}</p>
-              <ul>
-                {points.map((point) => (
-                  <li key={point}>{point}</li>
-                ))}
-              </ul>
-              <em>{tag}</em>
+              <div>
+                <h3>{title}</h3>
+                <em>{tag}</em>
+              </div>
+              <div>
+                <p>{body}</p>
+                <ul>
+                  {points.map((point) => (
+                    <li key={point}>{point}</li>
+                  ))}
+                </ul>
+              </div>
             </li>
           ))}
         </ol>

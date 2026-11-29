@@ -22,12 +22,9 @@ const MENU = [
 function BrandMark() {
   return (
     <Link href="/" className="brand-mark">
-      <span className="monogram" aria-hidden="true">
-        AH
-      </span>
       <span>
         <span>Araki Hideki</span>
-        <small>荒木 秀樹</small>
+        <small>荒木 秀樹 · Kumamoto</small>
       </span>
     </Link>
   );
